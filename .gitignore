@@ -30,12 +30,13 @@ ghidrassist_*.db
 *.har
 api/
 
-# ── Screenshots (excluded: contain live tokens + private imagery) ─────────
+# ── Screenshots (excluded by default; allow explicit docs assets) ────────
 *.png
 *.jpg
 *.jpeg
-# The image's placeholder icon is a synthetic asset the build and tests require.
-!image/assets/icon/pibuddycam.png
+!docs/*.png
+!docs/*.jpg
+!docs/*.jpeg
 
 # ── Playwright failure diagnostics (synthetic fixture only) ───────────────
 tests/e2e/.artifacts/

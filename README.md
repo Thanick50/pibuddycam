@@ -2,6 +2,8 @@
 
 **A Crowsnest-style Klipper/Moonraker camera plugin that speaks the Prusa Connect Buddy3D camera protocol** — plus Mainsail/Fluidd MJPEG streaming, RTSP, ONVIF, Home Assistant MQTT, and Moonraker-driven per-layer timelapses, all running directly on your existing Klipper host instead of a second Raspberry Pi.
 
+![PiBuddyCam live 30 fps WebRTC stream in Prusa Connect on a Klipper printer](docs/prusa-connect-live.jpg)
+
 Based on [bullitt186/pibuddycam](https://github.com/bullitt186/pibuddycam), stripped of the standalone Pi OS appliance layer (no read-only rootfs, no `/data` partition, no setup Wi-Fi hotspot, no root sudo helper) and rebuilt as a single unprivileged Moonraker-managed service.
 
 ## Features
