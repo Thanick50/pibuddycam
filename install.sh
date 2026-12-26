@@ -196,6 +196,25 @@ list_v4l2_devices() {
     printf '%s\n' "${found[@]}"
 }
 
+print_prusa_token_guide() {
+    printf '\n%s=== How to get your Prusa Connect camera token ===%s\n' "${C_BOLD}${C_CYAN}" "${C_RESET}"
+    cat <<'GUIDE'
+  1. Open https://connect.prusa3d.com in your browser and sign in.
+  2. Click your printer in the Printers list.
+  3. Open the "Camera" tab.
+  4. Click "+ Add new camera" -> "Add new other camera" (or "Token").
+  5. Copy the generated 20-character Token and paste it below.
+
+  Notes:
+  - Newly created tokens expire after ~15 minutes if the camera hasn't
+    connected yet. You can paste it now or leave this blank and add it later
+    in ~/printer_data/config/pibuddycam.conf (then restart pibuddycam).
+  - Leave empty to skip Prusa Connect and run in local-only mode (Mainsail,
+    Fluidd, RTSP, ONVIF, MQTT, and Klipper timelapses work without a token).
+GUIDE
+    echo ""
+}
+
 detect_lan_ip() {
     local ip=""
     if command -v hostname >/dev/null 2>&1; then
@@ -333,7 +352,19 @@ if [[ "${WRITE_CONFIG}" -eq 1 ]]; then
     CFG_ROTATION="$(prompt_val "Clockwise rotation (0, 90, 180, 270)" "${CFG_ROTATION}")"
     CFG_CAMERA_NAME="$(prompt_val "Camera display name" "${CFG_CAMERA_NAME}")"
     if [[ -z "${CFG_TOKEN}" && "${UNATTENDED}" != "1" ]]; then
-        CFG_TOKEN="$(prompt_val "Prusa Connect camera token (leave empty for local-only mode)" "")"
+        while true; do
+            token_input="$(prompt_val "Prusa Connect camera token (Enter to skip, or type 'idk' for help)" "")"
+            token_lower="$(printf '%s' "${token_input}" | tr '[:upper:]' '[:lower:]')"
+            case "${token_lower}" in
+                idk|help|\?)
+                    print_prusa_token_guide
+                    ;;
+                *)
+                    CFG_TOKEN="${token_input}"
+                    break
+                    ;;
+            esac
+        done
     fi
     if [[ "${CFG_TIMELAPSE}" != "true" ]] && prompt_yn "Enable Moonraker-driven per-print timelapses?" "n"; then
         CFG_TIMELAPSE="true"

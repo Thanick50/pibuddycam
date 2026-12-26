@@ -63,6 +63,15 @@ sudo ./uninstall.sh --purge-venv --purge-config
 
 Open `pibuddycam.conf` in Mainsail/Fluidd's Config editor, make changes, and restart `pibuddycam` from the Services menu.
 
+### Getting a Prusa Connect camera token
+
+1. Open [connect.prusa3d.com](https://connect.prusa3d.com) and sign in.
+2. Select your printer, then open the **Camera** tab.
+3. Click **+ Add new camera** → **Add new other camera** (or **Token**).
+4. Copy the generated 20-character token and paste it into the installer (you can also type `idk` at the installer's token prompt to see these steps) or into `~/printer_data/config/pibuddycam.conf` under `[prusa_connect]`.
+
+> **Tip:** New Prusa Connect tokens expire after ~15 minutes if the camera hasn't connected yet. Leave `token:` empty if you only want local Mainsail/Fluidd/RTSP/ONVIF/MQTT/Timelapse without Prusa Connect.
+
 ### Running alongside Crowsnest
 
 ```ini

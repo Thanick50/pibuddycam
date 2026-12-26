@@ -111,8 +111,13 @@ snapshot_url: http://127.0.0.1:8080/?action=snapshot
 
 ## Enabling Prusa Connect
 
-Open `~/printer_data/config/pibuddycam.conf` in Mainsail/Fluidd, paste your Prusa Connect camera
-token under `[prusa_connect]`, save, and restart `pibuddycam` from the Services menu:
+To obtain a Prusa Connect camera token:
+1. Open [connect.prusa3d.com](https://connect.prusa3d.com) and sign in.
+2. Select your printer and open the **Camera** tab.
+3. Click **+ Add new camera** → **Add new other camera** (or **Token**).
+4. Copy the generated 20-character token (note: new tokens expire after ~15 minutes if the camera does not connect first).
+
+Paste the token during `sudo ./install.sh` (type `idk` at the token prompt anytime to display these steps) or open `~/printer_data/config/pibuddycam.conf` in Mainsail/Fluidd, paste it under `[prusa_connect]`, save, and restart `pibuddycam` from the Services menu:
 
 ```ini
 [prusa_connect]
