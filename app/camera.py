@@ -10,6 +10,7 @@ import time
 #: has been written completely.
 CAPTURE_TIMEOUT = 10.0
 _JPEG_EOI = b'\xff\xd9'
+DEFAULT_MUX_PORT = int(os.environ.get('PIBUDDYCAM_MUX_PORT', '8888'))
 
 
 def _first_jpeg(directory, final=False):
@@ -34,8 +35,9 @@ def _first_jpeg(directory, final=False):
 
 
 def capture_jpeg(width=1920, height=1080, *, timeout=CAPTURE_TIMEOUT,
-                 popen=subprocess.Popen, clock=time.monotonic, sleep=time.sleep):
-    """Grab one frame from the always-running mux stream (port 8888).
+                 popen=subprocess.Popen, clock=time.monotonic, sleep=time.sleep,
+                 mux_port=None):
+    """Grab one frame from the always-running mux stream (default port 8888).
 
     libcamera is single-consumer; rpicam-source owns the sensor via stream_mux.py,
     so this only decodes the mux's H.264 and never touches the camera. Returns as
@@ -44,11 +46,12 @@ def capture_jpeg(width=1920, height=1080, *, timeout=CAPTURE_TIMEOUT,
     is at most one GOP old. Raises :class:`RuntimeError` when nothing arrives
     within ``timeout``.
     """
+    port = DEFAULT_MUX_PORT if mux_port is None else int(mux_port)
     with tempfile.TemporaryDirectory() as d:
         pattern = os.path.join(d, 'snap%05d.jpg')
         proc = popen(
             ['gst-launch-1.0', '-q',
-             'tcpclientsrc', 'host=127.0.0.1', 'port=8888', 'do-timestamp=true',
+             'tcpclientsrc', 'host=127.0.0.1', f'port={port}', 'do-timestamp=true',
              '!', 'h264parse',
              '!', 'openh264dec',
              '!', 'videoconvert',
@@ -98,7 +101,7 @@ def pick_fresh_frame(frames, not_before, complete):
 
 def capture_jpeg_after(t_trigger, width=1920, height=1080, *, settle=0.5,
                        timeout=8.0, popen=subprocess.Popen, clock=time.time,
-                       sleep=time.sleep):
+                       sleep=time.sleep, mux_port=None):
     """Capture a frame whose content was produced after ``t_trigger + settle``.
 
     Unlike :func:`capture_jpeg` (which returns whatever the last frame of a fixed
@@ -107,12 +110,13 @@ def capture_jpeg_after(t_trigger, width=1920, height=1080, *, settle=0.5,
     with the smallest possible latency. ``t_trigger`` is a ``time.time()`` value.
     Raises :class:`RuntimeError` when no such frame appears within ``timeout``.
     """
+    port = DEFAULT_MUX_PORT if mux_port is None else int(mux_port)
     not_before = t_trigger + settle
     with tempfile.TemporaryDirectory() as d:
         pattern = os.path.join(d, 'snap%05d.jpg')
         proc = popen(
             ['gst-launch-1.0', '-q',
-             'tcpclientsrc', 'host=127.0.0.1', 'port=8888', 'do-timestamp=true',
+             'tcpclientsrc', 'host=127.0.0.1', f'port={port}', 'do-timestamp=true',
              '!', 'h264parse',
              '!', 'openh264dec',
              '!', 'videoconvert',

@@ -14,7 +14,6 @@ process start cannot run the encoder on a tier that was never accepted.
 import logging
 
 import quality
-import privileged
 from state import RAW_TO_ENUM
 
 log = logging.getLogger('pibuddycam.quality')
@@ -27,14 +26,8 @@ TURN_QUALITY_LOCK_LOG = (
 
 
 def restart_services():
-    """Restart shared source/local RTSP and refresh Prusa RTSP if active.
-
-    ``try-restart`` is deliberate: a quality change must not enable the
-    Prusa-controlled RTSP service when its configured mode is disabled. The HA
-    endpoint is independent and always restarted with the encoder.
-    """
-    result = privileged.quality_restart()
-    return 0 if result else 1
+    """Fallback restart hook when no process supervisor is injected."""
+    return 1
 
 
 def _restore_live(previous):

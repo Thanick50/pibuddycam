@@ -1,0 +1,20 @@
+[Unit]
+Description=PiBuddyCam Klipper camera & Prusa Connect plugin
+Documentation=https://github.com/Thanick50/pibuddycam
+After=network-online.target moonraker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%USER%
+SupplementaryGroups=video render
+WorkingDirectory=%REPO_DIR%
+Environment=PYTHONUNBUFFERED=1
+Environment=XDG_CACHE_HOME=/tmp/pibuddycam-%USER%
+ExecStart=%VENV_DIR%/bin/python3 -m klipper.daemon -c %CONFIG_PATH%
+Restart=always
+RestartSec=5
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

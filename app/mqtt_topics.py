@@ -33,8 +33,6 @@ builds strings and is safe to import on a host test runner.
 import re
 import uuid
 
-import provisioning
-
 #: Default root of the appliance's own topic tree (source §6.3).
 DEFAULT_BASE_PREFIX = 'pibuddycam'
 
@@ -123,7 +121,7 @@ def device_id(seed):
         seed = seed.hex
     if not isinstance(seed, str) or not seed.strip():
         raise ValueError('device seed must be a non-empty string')
-    return sanitize_device_id(provisioning.derive_device_id(seed))
+    return sanitize_device_id(uuid.uuid5(uuid.NAMESPACE_URL, f'pibuddycam:{seed}').hex)
 
 
 def validate_device_id(value, name='device_id'):

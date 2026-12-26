@@ -23,10 +23,10 @@ rpicam-source.service pipes rpicam-vid stdout here:
 --inline on rpicam-vid re-emits SPS+PPS before every IDR, so each IDR boundary
 carries the full decoder init data a fresh client needs.
 """
-import sys, socket, threading, collections
+import os, sys, socket, threading, collections
 
-PORT = 8888
-PORT_PATCHED = 8889
+PORT = int(os.environ.get('PIBUDDYCAM_MUX_PORT', '8888'))
+PORT_PATCHED = int(os.environ.get('PIBUDDYCAM_MUX_PATCHED_PORT', '8889'))
 # Loopback only: every consumer (RTSP server, snapshots, WebRTC) runs on the
 # device and connects to 127.0.0.1; the raw stream has no authentication.
 HOST = '127.0.0.1'

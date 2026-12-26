@@ -1,83 +1,142 @@
-# PiBuddyCam
+# PiBuddyCam for Klipper
 
-[![CI](https://github.com/bullitt186/pibuddycam/actions/workflows/ci.yml/badge.svg)](https://github.com/bullitt186/pibuddycam/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/bullitt186/pibuddycam?include_prereleases)](https://github.com/bullitt186/pibuddycam/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+**A Crowsnest-style Klipper/Moonraker camera plugin that speaks the Prusa Connect Buddy3D camera protocol** — plus Mainsail/Fluidd MJPEG streaming, RTSP, ONVIF, Home Assistant MQTT, and Moonraker-driven per-layer timelapses, all running directly on your existing Klipper host instead of a second Raspberry Pi.
 
-**A Raspberry Pi Zero 2 W camera for Prusa Connect.** PiBuddyCam speaks the same cloud protocol
-as Prusa's Buddy3D camera, reverse-engineered from its firmware. It also gives you what the
-original doesn't: local RTSP, ONVIF for Home Assistant, MQTT, a local web console and timelapses.
-Flash an SD card, answer a few questions in a setup wizard, and your printer has a camera.
-
-> PiBuddyCam is an independent community project. It is not affiliated with or endorsed by
-> Prusa Research. Formerly `prusa-buddy3d-camera-re`.
+Based on [bullitt186/pibuddycam](https://github.com/bullitt186/pibuddycam), stripped of the standalone Pi OS appliance layer (no read-only rootfs, no `/data` partition, no setup Wi-Fi hotspot, no root sudo helper) and rebuilt as a single unprivileged Moonraker-managed service.
 
 ## Features
 
-- **Prusa Connect camera:**
-  - registers with a normal camera token and uploads snapshots;
-  - follows settings from Connect (name, quality, intervals);
-  - answers WebRTC live-view requests.
-- **Local streaming:** two RTSP endpoints (one follows Prusa's setting, one always on), a JPEG
-  snapshot URL, and ONVIF discovery for Home Assistant.
-- **MQTT and Home Assistant discovery** with controls, state and an update entity.
-- **Web console** over HTTPS: live view, camera settings (quality, 0°/90°/180°/270° rotation,
-  intervals), timelapse library, diagnostics, recovery.
-- **Timelapses** stored on the card, assembled into AVI, and exported over a Samba share.
-- **A dependable appliance:**
-  - a read-only system partition, so pulling the power is safe;
-  - signed OTA updates that you approve and that roll back automatically;
-  - recovery without reflashing.
+- **Single Moonraker-managed service (`pibuddycam.service`)**: configured via `~/printer_data/config/pibuddycam.conf` right inside Mainsail/Fluidd, with logs in `~/printer_data/logs/pibuddycam.log` and `moonraker.asvc` + `[update_manager pibuddycam]` integration.
+- **Flexible camera sources**:
+  - `crowsnest` — ingest an existing Crowsnest HTTP MJPEG or RTSP stream (runs alongside Crowsnest with zero camera-lock conflict)
+  - `rpicam` — Raspberry Pi CSI camera via `rpicam-vid` / `libcamera` (replaces Crowsnest)
+  - `v4l2` — USB / V4L2 webcams with auto hardware (`v4l2h264enc`) or software (`x264enc`) H.264 encoding (replaces Crowsnest)
+  - `rtsp` / `mjpeg` — ingest any existing network camera stream
+- **Mainsail & Fluidd ready**: built-in Crowsnest-compatible `/?action=snapshot` and shared on-demand `/?action=stream` MJPEG server (zero idle CPU when no browser is open) on a non-conflicting port (`8082` alongside Crowsnest, or `8080` replacing it).
+- **Prusa Connect integration** (optional — leave `token:` empty to run purely locally):
+  - registers with a standard Prusa Connect camera token and uploads snapshots;
+  - follows remote settings (name, quality, snapshot interval, RTSP toggle);
+  - answers WebRTC live-view requests;
+  - **safe remote reboot**: restarts only the camera pipeline, never reboots your Klipper host mid-print.
+- **RTSP, ONVIF & MQTT**: built-in GStreamer RTSP (`rtsp://<host>:8554/live` + optional always-on HA endpoint `:8555/live`), ONVIF SOAP + WS-Discovery, and Home Assistant MQTT discovery.
+- **Klipper/Moonraker timelapses**: subscribes to Moonraker `print_stats` to open/close/auto-build per-print `.avi` timelapses, and registers native Klipper remote methods (`TIMELAPSE_TAKE_FRAME`) — no `gcode_shell_command` plugin needed.
 
-## Quick start
+## Quick install
 
-1. **Get the hardware:** a Raspberry Pi Zero 2 W, a CSI camera module (OV5647 tested) and a
-   microSD card (16 GB recommended).
-2. **Flash** the image from the [latest release](https://github.com/bullitt186/pibuddycam/releases/latest)
-   with Raspberry Pi Imager.
-3. **Power on and join `PiBuddyCam-Setup-…`**. The wizard asks for your Wi-Fi and an admin
-   password, and for your Prusa Connect camera token, which you can add later in the console.
+SSH into your Klipper host and run:
 
-The full walkthrough is in [docs/install.md](docs/install.md).
+```bash
+git clone https://github.com/Thanick50/pibuddycam.git ~/pibuddycam
+cd ~/pibuddycam
+sudo ./install.sh
+```
 
-## Status
+(Or `sudo make install`.)
 
-Everything above works on real hardware. One external limitation applies: Prusa Connect currently
-lists PiBuddyCam under *Other cameras* and may hide its live-view controls, while snapshots and
-settings keep working. Rotation to 90°/270° is still to be verified on hardware. See
-[docs/status.md](docs/status.md) for the details and [docs/roadmap.md](docs/roadmap.md) for
-what's next.
+The interactive installer automatically detects:
+- whether **Crowsnest** is already running (suggests `mode: crowsnest` on port `8082`),
+- connected **Raspberry Pi CSI** cameras (`rpicam-hello`), and
+- connected **USB/V4L2** webcams (`/dev/v4l/by-id/*`),
 
-## Documentation
+then installs system dependencies, creates `~/pibuddycam-env`, generates and validates `~/printer_data/config/pibuddycam.conf`, registers `pibuddycam` with Moonraker, and starts the service.
 
-| For | Start with |
+### Unattended / scripted install
+
+```bash
+# Example: run alongside existing Crowsnest
+sudo ./install.sh --unattended --mode crowsnest --port 8082 --add-moonraker
+
+# Example: replace Crowsnest with a USB webcam + Klipper timelapse macros
+sudo ./install.sh --unattended --mode v4l2 --device /dev/video0 --port 8080 \
+  --resolution 1280x720 --add-moonraker --install-macros
+```
+
+### Reconfigure or uninstall
+
+```bash
+sudo ./install.sh --reconfigure   # Re-run setup wizard (backs up old config)
+sudo ./uninstall.sh               # Remove service & moonraker.asvc entry (keeps config & timelapses)
+sudo ./uninstall.sh --purge-venv --purge-config
+```
+
+## Configuration (`~/printer_data/config/pibuddycam.conf`)
+
+Open `pibuddycam.conf` in Mainsail/Fluidd's Config editor, make changes, and restart `pibuddycam` from the Services menu.
+
+### Running alongside Crowsnest
+
+```ini
+[camera]
+mode: crowsnest
+stream_url: http://127.0.0.1:8080/?action=stream
+snapshot_url: http://127.0.0.1:8080/?action=snapshot
+
+[http]
+enabled: true
+port: 8082
+
+[prusa_connect]
+token: <YOUR_PRUSA_CONNECT_TOKEN>
+camera_name: My Klipper Printer
+```
+
+### Replacing Crowsnest (USB webcam or Pi CSI)
+
+```ini
+[camera]
+mode: v4l2                                      # or rpicam for Pi CSI
+device: /dev/v4l/by-id/usb-YOUR_CAM-video-index0
+resolution: 1280x720
+max_fps: 30
+rotation: 0
+
+[http]
+enabled: true
+port: 8080
+```
+
+In Mainsail/Fluidd (**Settings → Webcams → Add Webcam**):
+- **Service:** `MJPEG-Streamer` or `Adaptive MJPEG-Streamer`
+- **URL Stream:** `http://<printer-ip>:8080/?action=stream` (or `/webcam/?action=stream` behind nginx)
+- **URL Snapshot:** `http://<printer-ip>:8080/?action=snapshot`
+
+## Klipper per-layer timelapses
+
+1. Enable `[timelapse]` in `pibuddycam.conf`:
+   ```ini
+   [timelapse]
+   enabled: true
+   trigger: moonraker
+   fps: 10
+   auto_build: true
+   ```
+2. Add `[include pibuddycam_macros.cfg]` to your `printer.cfg` (installed by `./install.sh` or copied from [klipper/templates/pibuddycam_macros.cfg](klipper/templates/pibuddycam_macros.cfg)).
+3. Add `TIMELAPSE_TAKE_FRAME` to your slicer's layer-change G-code.
+
+Videos are saved to `~/printer_data/timelapse/pibuddycam/` and downloadable at `http://<printer-ip>:<port>/timelapse/videos`.
+
+## HTTP endpoints
+
+| Endpoint | Description |
 |---|---|
-| Using it | [Install](docs/install.md) · [User guide](docs/user-guide.md) · [Integrations](docs/integrations.md) · [Troubleshooting](docs/troubleshooting.md) · [Hardware](docs/hardware.md) |
-| Developing it | [Architecture](docs/architecture.md) · [Development](docs/development.md) · [Releasing](docs/releasing.md) · [Roadmap](docs/roadmap.md) |
-| The protocol | [Reverse engineering](docs/reverse-engineering/README.md): protocol spec, firmware evidence, parity tracker |
+| `GET /?action=snapshot` or `/snapshot.jpg` | JPEG snapshot (Mainsail/Fluidd compatible) |
+| `GET /?action=stream` or `/stream.mjpg` | Shared on-demand MJPEG stream |
+| `GET /status` | JSON status (camera, Prusa Connect, RTSP, Moonraker, timelapse) |
+| `POST /settings` | Live settings update (e.g. `{"rotation": 180}`) |
+| `POST /timelapse/frame` | Capture a timelapse frame |
+| `POST /timelapse/session/start` / `stop` | Open or close a timelapse session |
+| `POST /timelapse/build` | Assemble `.avi` from stored frames |
+| `GET /timelapse/videos` / `/timelapse/videos/<name>` | List / download assembled `.avi` videos |
+| `POST /onvif/device_service`, `/onvif/media_service` | Home Assistant ONVIF SOAP facade |
 
-All documentation is listed in [docs/README.md](docs/README.md).
+## Repository layout
 
-## Contributing
+- `install.sh` / `uninstall.sh` / `Makefile` — interactive installer, uninstaller, and test targets
+- `klipper/` — Klipper daemon, config parser, multi-source pipelines, process supervisor, HTTP/MJPEG server, Moonraker bridge, systemd & macro templates
+- `app/` — core PiBuddyCam Prusa Connect protocol, H.264 stream mux, RTSP, WebRTC, ONVIF, MQTT, and timelapse engine
+- `docs/klipper-plugin.md` — extended configuration & troubleshooting guide
+- `tests/klipper/` — unit test suite (`make test`)
 
-Bug reports, hardware test results and pull requests are welcome. Read
-[CONTRIBUTING.md](CONTRIBUTING.md) first; it explains how to set up, run the tests and what must
-never be committed. Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report security
-issues privately as described in [SECURITY.md](SECURITY.md). Coding agents start at
-[AGENTS.md](AGENTS.md).
+## License
 
-## License and legal
-
-PiBuddyCam is released under the [MIT License](LICENSE).
-- **Independent implementation.** It interoperates with Prusa Connect based on independent
-  analysis. The repository contains no Prusa firmware, binaries or decompiled code.
-- **Trademarks.** Prusa®, Prusa Connect and Buddy3D are trademarks of Prusa Research a.s.
-  Raspberry Pi is a trademark of Raspberry Pi Ltd.
-
-See [NOTICE.md](NOTICE.md) for details, including third-party components in the image.
-
-## Acknowledgements
-
-The analysis built on public Prusa documentation and on community work, notably
-[tlchandler/Improved-Buddy3D-Camera-for-Prusa-CORE-One](https://github.com/tlchandler/Improved-Buddy3D-Camera-for-Prusa-CORE-One).
-Full provenance is in [docs/reverse-engineering/sources.md](docs/reverse-engineering/sources.md).
+MIT License — see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).

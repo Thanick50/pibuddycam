@@ -1,0 +1,6 @@
+# Python runtime dependencies for the PiBuddyCam Klipper plugin virtualenv.
+# Native packages (PyGObject/gi, GStreamer, RTSP server, libcamera) come from
+# klipper/system-dependencies.json and are exposed via `--system-site-packages`.
+aiohttp>=3.9,<4
+python-socketio>=5.11,<6
+paho-mqtt>=2.0,<3

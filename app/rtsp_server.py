@@ -1,3 +1,4 @@
+import os
 import gi
 gi.require_version('Gst', '1.0')
 gi.require_version('GstRtspServer', '1.0')
@@ -7,12 +8,13 @@ from rtsp_config import load_rtsp_config
 Gst.init(None)
 
 port, path, label = load_rtsp_config()
+mux_port = int(os.environ.get('PIBUDDYCAM_MUX_PORT', '8888'))
 server = GstRtspServer.RTSPServer()
 server.set_service(str(port))
 
 factory = GstRtspServer.RTSPMediaFactory()
 factory.set_launch(
-    '( tcpclientsrc host=127.0.0.1 port=8888 do-timestamp=true '
+    f'( tcpclientsrc host=127.0.0.1 port={mux_port} do-timestamp=true '
     '! h264parse config-interval=-1 ! rtph264pay name=pay0 pt=96 )'
 )
 factory.set_shared(True)

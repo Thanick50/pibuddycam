@@ -22,6 +22,7 @@ log = logging.getLogger('pibuddycam.webrtc')
 # before we ship it. The sender and event stay implemented but are gated off by
 # default; enable with PRUSA_WEBRTC_CONNECTION_INFO=1 for an experiment.
 CONNECTION_INFO_ENABLED = os.environ.get('PRUSA_WEBRTC_CONNECTION_INFO', '') == '1'
+MUX_PATCHED_PORT = int(os.environ.get('PIBUDDYCAM_MUX_PATCHED_PORT', '8889'))
 
 def _munge_offer(sdp_text):
     """Restructure the GStreamer offer to match the firmware's libdatachannel one.
@@ -227,7 +228,7 @@ class PrusaWebRTC:
             # 8889 = the SPS-patched mux stream (constrained baseline level 3.1),
             # which the Connect answerer requires. 8888 (RTSP/snapshots) is
             # untouched. See stream_mux.patch_sps.
-            'tcpclientsrc host=127.0.0.1 port=8889 do-timestamp=true '
+            f'tcpclientsrc host=127.0.0.1 port={MUX_PATCHED_PORT} do-timestamp=true '
             '! h264parse config-interval=-1 '
             '! rtph264pay config-interval=1 pt=96 '
             '! application/x-rtp,media=video,encoding-name=H264,payload=96,clock-rate=90000 '
